@@ -1,0 +1,22 @@
+{
+  "name": "seaton-beach",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-23",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "run_worker_first": true
+  },
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ]
+}
