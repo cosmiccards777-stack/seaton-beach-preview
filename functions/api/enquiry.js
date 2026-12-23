@@ -1,13 +1,13 @@
 /**
  * Cloudflare Pages Function: /api/enquiry
  * Sends live Seaton Beach Developments Ltd website enquiries
- * via Resend API directly to mikew@seatonbeach.co.uk.
+ * via Resend API directly to MikeW@seatonbeach.uk.
  *
  * Required Cloudflare Pages Secret:
  *   RESEND_API_KEY   (re_...)
  * Optional Cloudflare Pages Variables:
  *   RESEND_FROM      (defaults to "Seaton Beach Enquiries <enquiries@seatonbeach.uk>")
- *   LEAD_RECIPIENTS  (defaults to "mikew@seatonbeach.co.uk")
+ *   LEAD_RECIPIENTS  (defaults to "MikeW@seatonbeach.uk")
  */
 
 const JSON_HEADERS = {
@@ -87,7 +87,7 @@ export async function onRequestPost({ request, env }) {
   const topicTitle = topicLabels[topic] || topic;
 
   const from = (env.RESEND_FROM || 'Seaton Beach Enquiries <enquiries@seatonbeach.uk>').trim();
-  const recipients = (env.LEAD_RECIPIENTS || 'mikew@seatonbeach.co.uk')
+  const recipients = (env.LEAD_RECIPIENTS || 'MikeW@seatonbeach.uk')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);

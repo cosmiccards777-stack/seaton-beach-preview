@@ -599,7 +599,7 @@
         );
         feedback.classList.add('visible', 'is-success');
         feedback.innerHTML =
-          '<strong>Ready for Mike Webb.</strong> Live dispatch activates automatically on Cloudflare Pages. Click <a class="prose-link" href="mailto:mikew@seatonbeach.co.uk?subject=' +
+          '<strong>Ready for Mike Webb.</strong> Live dispatch activates automatically on Cloudflare Pages. Click <a class="prose-link" href="mailto:MikeW@seatonbeach.uk?subject=' +
           subject + '&body=' + bodyText + '">send via your email app →</a> or call <a class="prose-link" href="tel:+447970501175">07970 501175</a>.';
       } finally {
         if (submitBtn) {
