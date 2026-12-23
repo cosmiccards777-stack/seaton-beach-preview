@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Spatial Walkthrough | Seaton Beach Developments Ltd</title>
+  <meta name="description" content="Explore Seaton Beach Apartments (EX12 2GB) and 9 The Old Stables (EX5 1AT, £375,000) in an uncropped full-room interactive architectural walkthrough with Passivhaus callouts." />
+  <link rel="canonical" href="https://seatonbeach.uk/tour" />
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="shortcut icon" href="favicon.ico" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: #0B0C0E;
+      color: #FFFFFF;
+    }
+
+    /* Clean 3-Zone Darkroom Frame: Top Bar + 100% Uncropped Room Stage + Bottom Dock */
+    .tour-shell {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100svh;
+      display: flex;
+      flex-direction: column;
+      background: #0B0C0E;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 1. Dedicated Solid Top Bar (Never Covers the Room Photo) */
+    .tour-top {
+      flex-shrink: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+      padding: 14px clamp(18px, 3vw, 40px);
+      background: #0B0C0E;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      z-index: 12;
+    }
+
+    .tour-top-left,
+    .tour-top-center,
+    .tour-top-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .tour-ctrl {
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.84);
+      padding-bottom: 4px;
+      border-bottom: 2px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
+      white-space: nowrap;
+    }
+
+    .tour-ctrl:hover,
+    .tour-ctrl.active {
+      color: #FFFFFF;
+      border-bottom-color: #FFE6B3;
+    }
+
+    /* 2. 100% Uncropped Full-Room Viewport */
+    .tour-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      background: #07080A;
+      cursor: default;
+    }
+
+    .tour-stage.is-zoomed {
+      cursor: grab;
+    }
+
+    .tour-plate {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      z-index: 1;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, opacity;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tour-plate.active {
+      opacity: 1;
+      z-index: 2;
+    }
+
+    .tour-plate.leaving {
+      opacity: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* DEFAULT: object-fit: contain = 100% of every room visible, ZERO zoom crop! */
+    .tour-plate img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      pointer-events: none;
+    }
+
+    /* Floating Spatial Hotspots Layer */
+    .tour-hotspots {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .spec-pin-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid #FFFFFF;
+      background: rgba(11, 12, 14, 0.80);
+      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s var(--ease), border-color 0.25s;
+      flex-shrink: 0;
+    }
+
+    .spec-pin-dot::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #FFE6B3;
+    }
+
+    .hotspot-pin:hover .spec-pin-dot,
+    .hotspot-pin.open .spec-pin-dot {
+      transform: scale(1.14);
+      border-color: #FFE6B3;
+      background: #0B0C0E;
+    }
+
+    .spec-card {
+      position: absolute;
+      left: 44px;
+      top: 50%;
+      transform: translateY(-50%) translateX(-6px);
+      width: min(320px, 74vw);
+      padding: 16px 18px;
+      background: rgba(11, 12, 14, 0.96);
+      border-left: 3px solid #FFE6B3;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+      color: #FFFFFF;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.22s var(--ease), transform 0.22s var(--ease), visibility 0.22s;
+      text-align: left;
+    }
+
+    .hotspot-pin.align-left .spec-card {
+      left: auto;
+      right: 44px;
+      border-left: none;
+      border-right: 3px solid #FFE6B3;
+      transform: translateY(-50%) translateX(6px);
+    }
+
+    .hotspot-pin:hover .spec-card,
+    .hotspot-pin.open .spec-card {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    .hotspot-pin.align-top .spec-card {
+      top: -10px;
+      transform: translateX(-6px);
+    }
+
+    .hotspot-pin.align-left.align-top .spec-card {
+      transform: translateX(6px);
+    }
+
+    .hotspot-pin.align-top:hover .spec-card,
+    .hotspot-pin.align-top.open .spec-card {
+      transform: translateX(0);
+    }
+
+    .spec-card h4 {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: 1.15rem;
+      line-height: 1.25;
+      margin: 4px 0 6px;
+      color: #FFFFFF;
+    }
+
+    .spec-card p {
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .tour-shell.hide-specs .hotspot-spec {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .portal-pin {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 18px;
+      background: rgba(11, 12, 14, 0.88);
+      border: 1px solid rgba(255, 230, 179, 0.75);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      transition: background-color 0.2s, color 0.2s, transform 0.2s var(--ease);
+    }
+
+    .portal-pin:hover {
+      background: #FFE6B3;
+      color: #0B0C0E;
+      transform: translate(-50%, -50%) translateY(-2px);
+    }
+
+    /* 3. Dedicated Solid Bottom Architectural Dock (Never Covers the Floor/Room) */
+    .tour-hud {
+      flex-shrink: 0;
+      background: #0B0C0E;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 16px clamp(18px, 3vw, 40px);
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(260px, 340px);
+      gap: 18px 36px;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .tour-title {
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: clamp(1.5rem, 2.4vw, 2.15rem);
+      line-height: 1.15;
+      color: #FFFFFF;
+      margin: 4px 0 6px;
+    }
+
+    .tour-desc {
+      font-size: 0.98rem;
+      line-height: 1.52;
+      color: rgba(255, 255, 255, 0.90);
+      max-width: 58ch;
+    }
+
+    .tour-nav-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px 26px;
+      margin-top: 12px;
+    }
+
+    .tour-schematic {
+      text-align: right;
+    }
+
+    .schematic-svg {
+      width: 100%;
+      max-width: 320px;
+      height: auto;
+      display: block;
+      margin-left: auto;
+    }
+
+    .schem-node {
+      cursor: pointer;
+    }
+
+    .schem-node:hover text,
+    .schem-node.active text {
+      fill: #FFE6B3;
+      font-weight: 700;
+    }
+
+    .schem-node.active rect,
+    .schem-node.active path {
+      fill: rgba(255, 230, 179, 0.22);
+      stroke: #FFE6B3;
+    }
+
+    .tour-hint {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    @media (max-width: 900px) {
+      .tour-hud {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .tour-schematic {
+        display: none;
+      }
+
+      .tour-top-center {
+        order: 3;
+        width: 100%;
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .tour-top-right .hide-xs {
+        display: none;
+      }
+
+      .spec-card {
+        left: 50%;
+        top: 42px;
+        transform: translateX(-50%);
+      }
+
+      .hotspot-pin.align-left .spec-card {
+        left: 50%;
+        right: auto;
+        border-right: none;
+        border-left: 3px solid #FFE6B3;
+        transform: translateX(-50%);
+      }
+
+      .hotspot-pin:hover .spec-card,
+      .hotspot-pin.open .spec-card {
+        transform: translateX(-50%);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="tour-shell" id="tour-shell">
+    <!-- 1. Solid Top Control Bar -->
+    <header class="tour-top">
+      <div class="tour-top-left">
+        <a href="index.html" class="brand-logo" aria-label="Return to Seaton Beach Home">
+          <img src="images/logo.svg" alt="Seaton Beach Developments Ltd" width="540" height="130" style="height:30px;width:auto;" />
+        </a>
+        <a href="projects/seaton-beach-apartments.html" class="tour-ctrl" id="exit-link">← Exit Tour</a>
+      </div>
+
+      <nav class="tour-top-center" aria-label="Select property tour">
+        <button type="button" class="tour-ctrl active" data-prop-btn="seaton">01 Seaton Beach (9)</button>
+        <button type="button" class="tour-ctrl" data-prop-btn="stables">02 9 The Old Stables (£375k)</button>
+      </nav>
+
+      <div class="tour-top-right">
+        <button type="button" class="tour-ctrl active hide-xs" id="toggle-specs">Specs: On</button>
+        <button type="button" class="tour-ctrl" id="toggle-zoom">Zoom: Full Room</button>
+        <button type="button" class="tour-ctrl hide-xs" id="toggle-auto">Auto-Walk</button>
+        <button type="button" class="tour-ctrl" data-open-concierge="old-stables" style="color:#FFE6B3;border-bottom-color:#FFE6B3;">Enquire</button>
+      </div>
+    </header>
+
+    <!-- 2. 100% Uncropped Full-Room Stage -->
+    <div class="tour-stage" id="tour-stage" aria-live="polite">
+      <div class="tour-plate active" id="plate-a"><img src="images/projects/sb-daylight-front.webp" width="2560" height="1584" alt="Seaton Beach Apartments East Walk arrival" /></div>
+      <div class="tour-plate" id="plate-b"><img src="images/projects/sb-twilight-hero.webp" width="1800" height="1200" alt="Seaton Beach Apartments twilight facade" /></div>
+      <div class="tour-hotspots" id="tour-hotspots"></div>
+    </div>
+
+    <!-- 3. Solid Bottom Architectural Dock -->
+    <div class="tour-hud">
+      <div>
+        <span class="meta-label" id="tour-meta" style="color:#FFE6B3;"></span>
+        <h1 class="tour-title" id="tour-title"></h1>
+        <p class="tour-desc" id="tour-desc"></p>
+        <div class="tour-nav-row">
+          <button type="button" class="tour-ctrl" id="tour-prev">← Previous</button>
+          <button type="button" class="tour-ctrl" id="tour-next">Next Space →</button>
+          <a href="projects/seaton-beach-apartments.html" class="tour-ctrl" id="tour-dossier" style="color:#FFE6B3;">Full Monograph →</a>
+        </div>
+      </div>
+
+      <div class="tour-schematic" id="tour-schematic" aria-label="Interactive architectural layout"></div>
+    </div>
+  </div>
+
+  <script src="script.js" defer></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const PROPERTIES = {
+        seaton: {
+          dossier: 'projects/seaton-beach-apartments.html',
+          dossierText: 'Seaton Beach Monograph →',
+          exit: 'projects/seaton-beach-apartments.html',
+          spaces: [
+            {
+              id: 'arrival',
+              level: 'Ground · East Walk',
+              title: 'Esplanade Arrival',
+              desc: 'Five-storey curved seafront landmark on East Walk, Seaton (EX12 2GB). Click ahead to step inside, or toggle Zoom to inspect details.',
+              img: 'images/projects/sb-daylight-front.webp',
+              portal: { x: 52, y: 74, label: 'Step inside to Sea-View Living →', target: 2 },
+              specs: [
+                { x: 30, y: 42, tag: 'Structure', title: 'Wienerberger Poroton Core', text: 'Monolithic clay blockwork paired with airtight insulation, verified at 8 kWh/m²a space heating demand.' },
+                { x: 70, y: 36, tag: 'Certified #6315', title: 'UK’s First Multi-Block Passivhaus Plus', text: 'Independently audited by WARM and listed on the German Passive House Database (ID 6315).', alignLeft: true }
+              ]
+            },
+            {
+              id: 'twilight',
+              level: 'Exterior · Dusk',
+              title: 'Twilight Architecture',
+              desc: 'Seven two-bedroom coastal apartments crowned by a three-bedroom penthouse overlooking Lyme Bay.',
+              img: 'images/projects/sb-twilight-hero.webp',
+              portal: { x: 50, y: 74, label: 'Enter 2nd-Floor Seafront Apartment →', target: 2 },
+              specs: [
+                { x: 32, y: 44, tag: 'Design', title: 'Gale & Snowden Architects', text: 'Curved south-facing balconies maximise winter solar gain while shading glass from summer sun.' }
+              ]
+            },
+            {
+              id: 'living',
+              level: 'Level 02 · Seafront',
+              title: 'Open-Plan Sea-View Living',
+              desc: 'Curved floor-to-ceiling triple-glazed sliding doors open straight onto Seaton beach while keeping interiors whisper-quiet.',
+              img: 'images/projects/sb-living-seaview.webp',
+              portal: { x: 24, y: 76, label: '← Move to Gloss Kitchen', target: 3 },
+              specs: [
+                { x: 54, y: 44, tag: 'Glazing', title: 'Triple-Glazed Acoustic Wall', text: 'Certified Passivhaus glazing eliminates cold draughts and coastal storm noise while framing Lyme Bay.' },
+                { x: 72, y: 26, tag: 'Air Quality', title: 'MVHR Filtered Fresh Air', text: 'Quiet continuous ventilation recovers up to 90% of warmth from outgoing air with zero condensation.', alignLeft: true }
+              ]
+            },
+            {
+              id: 'kitchen',
+              level: 'Level 02 · Kitchen',
+              title: 'Handleless Gloss Kitchen',
+              desc: 'Contemporary white gloss cabinetry, integrated eye-level double ovens, oak flooring, and stone breakfast peninsula.',
+              img: 'images/projects/sb-kitchen.webp',
+              portal: { x: 72, y: 76, label: 'Continue to Bedroom U2 →', target: 4 },
+              specs: [
+                { x: 38, y: 48, tag: 'M&E Strategy', title: 'All-Electric Low-Carbon Living', text: 'Induction cooking and heat-recovery extraction pair seamlessly with rooftop solar generation.' },
+                { x: 66.5, y: 18.5, tag: 'Fire Safety', title: 'Concealed Fire-Mist System', text: 'Flush ceiling mounted water mist suppression paired with ceiling heat and smoke detection, providing discreet residential fire protection across the open plan living space.', alignLeft: true, alignTop: true, defaultOpen: true }
+              ]
+            },
+            {
+              id: 'bedroom',
+              level: 'Level 02 · Private Suite',
+              title: 'Double Bedroom (Unit 2)',
+              desc: 'Calm, constant bedroom temperature year-round without radiators or noisy air conditioning.',
+              img: 'images/projects/sb-bedroom-u2.webp',
+              portal: { x: 72, y: 76, label: 'Inspect Rain-Shower Suite →', target: 5 },
+              specs: [
+                { x: 34, y: 42, tag: 'Comfort', title: 'Overheating Mitigated in PHPP', text: 'Modelled in German PHPP software before construction so bedrooms stay cool and silent.' }
+              ]
+            },
+            {
+              id: 'bathroom',
+              level: 'Level 02 · Suite',
+              title: 'Slate Rain-Shower Suite',
+              desc: 'Full-height architectural porcelain tiling, walk-in rain shower with illuminated mosaic niche, Rak ceramics & Grohe fittings by Fords of Sidmouth.',
+              img: 'images/projects/sb-bathroom.webp',
+              portal: { x: 50, y: 80, label: 'Ascend to The Penthouse (360° Deck) ↑', target: 6 },
+              specs: [
+                { x: 48, y: 34, tag: 'Ventilation', title: 'Zero-Condensation Extraction', text: 'Warm moist bathroom air is continuously extracted through the Genvex MVHR heat exchanger, recovering its energy.' }
+              ]
+            },
+            {
+              id: 'penthouse-living',
+              level: 'Top Floor · The Penthouse (Unit 8)',
+              title: 'Penthouse Panoramic Living',
+              desc: '138 m² exclusive top floor residence. International Property Awards Winner for “Best Apartment in Devon”, EPC Band A (97/97) and £320/yr est. energy cost.',
+              img: 'images/projects/sb-penthouse-living.webp',
+              portal: { x: 56, y: 78, label: 'Step out onto 360° Seafront Terrace →', target: 7 },
+              specs: [
+                { x: 76, y: 42, tag: 'EPC A · 97 / 97', title: '£320/yr Estimated Total Energy', text: 'HM Government EPC certifies 0.2 tonnes CO₂/yr (vs 6t UK avg) and 7 kWh/m²/yr primary energy with Genvex MVHR + micro-ASHP.', alignLeft: true },
+                { x: 24, y: 44, tag: 'Wellbeing', title: 'EMF-Free Bedroom Sleep Zones', text: 'All three Penthouse double bedrooms are designed with electromagnetic-field free zones alongside Class 4 airtight triple glazing.' }
+              ]
+            },
+            {
+              id: 'penthouse-balcony',
+              level: 'Top Floor · 79 m² 360° Terrace',
+              title: '360° Wraparound Seafront Deck',
+              desc: '79 m² (846 sq ft) wraparound balcony overlooking Lyme Bay and Beer Head with Royal Chrome Balconette self-cleaning curved glass and Silver Birch decking.',
+              img: 'images/projects/sb-penthouse-balcony.webp',
+              portal: { x: 50, y: 80, label: 'Ascend to Rooftop Sun-Eco Solar ↑', target: 8 },
+              specs: [
+                { x: 62, y: 56, tag: 'Marine Spec', title: 'Rheinzink & Self-Cleaning Glass', text: 'Penthouse clad in 30-year marine-grade Rheinzink with Balconette self-cleaning curved balustrades and Triflex 20-year tanking.', alignLeft: true }
+              ]
+            },
+            {
+              id: 'roof',
+              level: 'Roof · Passivhaus Plus',
+              title: 'Sun-Eco 49-Panel Solar Roof',
+              desc: '49 roof-mounted solar PV panels on 12° south-facing A-frames designed and installed by Mike’s sister company Sun-Eco generate more energy across the year than the block uses.',
+              img: 'images/projects/sb-solar-roof-aerial.webp',
+              portal: { x: 50, y: 82, label: 'Return to East Walk Arrival ↺', target: 0 },
+              specs: [
+                { x: 48, y: 42, tag: 'Sister Brand', title: '49 Solar Panels by Sun-Eco', text: 'Mike Webb’s renewable company (sun-eco.uk) delivered the full 49-panel solar PV array powering Passivhaus Plus status.' }
+              ]
+            }
+          ],
+          schematicSvg: function (activeIdx) {
+            const levels = [
+              { y: 4,   label: 'ROOF · 49 SUN-ECO SOLAR PANELS', idx: 8 },
+              { y: 28,  label: 'PH · PENTHOUSE & 360° DECK', idx: 6 },
+              { y: 52,  label: 'L02 · BEDROOM & SUITE', idx: 4 },
+              { y: 76,  label: 'L02 · LIVING & KITCHEN', idx: 2 },
+              { y: 100, label: 'EXT · TWILIGHT FACADE', idx: 1 },
+              { y: 124, label: 'GRD · EAST WALK ARRIVAL', idx: 0 }
+            ];
+            let rows = levels.map(function (lv) {
+              const isAct = (lv.idx === activeIdx) ||
+                (lv.idx === 2 && activeIdx === 3) ||
+                (lv.idx === 4 && activeIdx === 5) ||
+                (lv.idx === 6 && activeIdx === 7);
+              return '<g class="schem-node' + (isAct ? ' active' : '') + '" data-jump="' + lv.idx + '">' +
+                '<rect x="6" y="' + lv.y + '" width="308" height="20" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>' +
+                '<text x="18" y="' + (lv.y + 14) + '" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="600" letter-spacing="0.8" fill="rgba(255,255,255,0.92)">' + lv.label + '</text>' +
+              '</g>';
+            }).join('');
+            return '<svg class="schematic-svg" viewBox="0 0 320 150" role="img" aria-label="Interactive 5-storey section elevation">' +
+              rows +
+            '</svg><div class="tour-hint">Click any floor · Scroll or use arrow keys</div>';
+          }
+        },
+        stables: {
+          dossier: 'projects/the-old-stables.html',
+          dossierText: '9 The Old Stables (£375k) →',
+          exit: 'projects/the-old-stables.html',
+          spaces: [
+            {
+              id: 'courtyard',
+              level: 'For Sale · £375,000 · EX5 1AT',
+              title: 'Red-Brick Heritage Courtyard',
+              desc: '9 The Old Stables in Clyst St. Mary, Exeter: four 200 year old stables deep retrofitted to Passivhaus EnerPHit Plus.',
+              img: 'images/projects/os-courtyard-clean.webp',
+              portal: { x: 64, y: 76, label: 'Walk around to Timber Garden →', target: 1 },
+              specs: [
+                { x: 32, y: 38, tag: 'EnerPHit Plus', title: '200-Year-Old Brick Shell', text: 'Deep-retrofitted to German EnerPHit Plus standard, certified on completion by Tomas Gaertner (SE3 Design).' },
+                { x: 70, y: 32, tag: 'Sun-Eco Solar', title: 'Flush Roof Solar & EV Parking', text: 'In-roof black solar PV, battery storage by Sun-Eco (sun-eco.uk), and dedicated courtyard EV charging.', alignLeft: true }
+              ]
+            },
+            {
+              id: 'garden',
+              level: 'South-West Aspect · EX5 1AT',
+              title: 'Timber Elevation & Solar Verandas',
+              desc: 'Vertical timber cladding, glazed gable end, solar-canopy timber verandas, and a generous south-west facing garden.',
+              img: 'images/projects/os-garden-clean.webp',
+              portal: { x: 52, y: 76, label: 'Rise to Aerial Courtyard Overview ↑', target: 2 },
+              specs: [
+                { x: 36, y: 42, tag: 'Architecture', title: 'Solar-Canopy Verandas', text: 'Generate clean electricity while providing passive summer shading across the south-west glazing.' }
+              ]
+            },
+            {
+              id: 'aerial',
+              level: 'Drone Overview · Exeter',
+              title: 'Full Courtyard & Solar Scale',
+              desc: 'Elevated view of the L-shaped heritage barn complex, private gardens, and extensive Sun-Eco rooftop and canopy solar arrays.',
+              img: 'images/projects/os-aerial-overview.webp',
+              portal: { x: 48, y: 78, label: 'Return to Courtyard Arrival ↺', target: 0 },
+              specs: [
+                { x: 52, y: 38, tag: 'Sun-Eco Renewables', title: 'Whole-Site Clean Energy', text: 'Combined roof and veranda solar arrays paired with battery storage for minimal annual energy bills.' }
+              ]
+            }
+          ],
+          schematicSvg: function (activeIdx) {
+            const pts = [
+              { x: 82, y: 98, label: '01 COURTYARD', idx: 0 },
+              { x: 228, y: 98, label: '02 GARDEN', idx: 1 },
+              { x: 155, y: 34, label: '03 AERIAL VIEW', idx: 2 }
+            ];
+            let svg =
+              '<svg class="schematic-svg" viewBox="0 0 320 128" role="img" aria-label="Interactive L-shaped courtyard site plan">' +
+              '<path d="M 36,62 L 180,62 L 180,110 L 138,110 L 138,84 L 36,84 Z" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>';
+            pts.forEach(function (p) {
+              const act = p.idx === activeIdx;
+              svg += '<g class="schem-node' + (act ? ' active' : '') + '" data-jump="' + p.idx + '">' +
+                '<rect x="' + (p.x - 58) + '" y="' + (p.y - 13) + '" width="116" height="26" fill="rgba(11,12,14,0.85)" stroke="rgba(255,255,255,0.34)" stroke-width="1"/>' +
+                '<text x="' + p.x + '" y="' + (p.y + 4) + '" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="600" letter-spacing="0.6" fill="rgba(255,255,255,0.92)">' + p.label + '</text>' +
+              '</g>';
+            });
+            svg += '</svg><div class="tour-hint">Click plan to switch vantage · Toggle Zoom to inspect</div>';
+            return svg;
+          }
+        }
+      };
+
+      const shell = document.getElementById('tour-shell');
+      const stage = document.getElementById('tour-stage');
+      const plateA = document.getElementById('plate-a');
+      const plateB = document.getElementById('plate-b');
+      const hotspotsEl = document.getElementById('tour-hotspots');
+      const metaEl = document.getElementById('tour-meta');
+      const titleEl = document.getElementById('tour-title');
+      const descEl = document.getElementById('tour-desc');
+      const schemEl = document.getElementById('tour-schematic');
+      const dossierEl = document.getElementById('tour-dossier');
+      const exitEl = document.getElementById('exit-link');
+      const propBtns = document.querySelectorAll('[data-prop-btn]');
+      const specsBtn = document.getElementById('toggle-specs');
+      const zoomBtn = document.getElementById('toggle-zoom');
+      const autoBtn = document.getElementById('toggle-auto');
+
+      const params = new URLSearchParams(window.location.search);
+      let propKey = params.get('property') === 'stables' ? 'stables' : 'seaton';
+      let spaceIdx = 0;
+      let activeBuffer = 'a';
+      let isZoomed = false;
+      let autoWalk = false;
+      let autoTimer = null;
+      let wheelLock = false;
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let targetX = 0, targetY = 0, curX = 0, curY = 0;
+
+      function animateCamera() {
+        curX += (targetX - curX) * 0.08;
+        curY += (targetY - curY) * 0.08;
+        const activePlate = activeBuffer === 'a' ? plateA : plateB;
+        if (isZoomed && !reducedMotion) {
+          const px = (-curX * 14).toFixed(2);
+          const py = (-curY * 12).toFixed(2);
+          activePlate.style.transform = 'translate3d(' + px + '%,' + py + '%,0) scale(1.42)';
+        } else {
+          activePlate.style.transform = 'translate3d(0,0,0) scale(1)';
+        }
+        requestAnimationFrame(animateCamera);
+      }
+
+      stage.addEventListener('pointermove', function (e) {
+        if (!isZoomed) return;
+        const rect = stage.getBoundingClientRect();
+        targetX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        targetY = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      }, { passive: true });
+
+      function syncHotspotFrame() {
+        const activePlate = activeBuffer === 'a' ? plateA : plateB;
+        const img = activePlate ? activePlate.querySelector('img') : null;
+        const sw = stage.clientWidth;
+        const sh = stage.clientHeight;
+        if (!img || !img.naturalWidth || !img.naturalHeight || !sw || !sh) return;
+        const imgRatio = img.naturalWidth / img.naturalHeight;
+        const stageRatio = sw / sh;
+        let rw, rh, rx, ry;
+        if (imgRatio > stageRatio) {
+          rw = sw;
+          rh = sw / imgRatio;
+          rx = 0;
+          ry = (sh - rh) / 2;
+        } else {
+          rh = sh;
+          rw = sh * imgRatio;
+          rx = (sw - rw) / 2;
+          ry = 0;
+        }
+        hotspotsEl.style.left = rx.toFixed(1) + 'px';
+        hotspotsEl.style.top = ry.toFixed(1) + 'px';
+        hotspotsEl.style.width = rw.toFixed(1) + 'px';
+        hotspotsEl.style.height = rh.toFixed(1) + 'px';
+        hotspotsEl.style.right = 'auto';
+        hotspotsEl.style.bottom = 'auto';
+      }
+
+      window.addEventListener('resize', syncHotspotFrame, { passive: true });
+      stage.addEventListener('click', function () {
+        hotspotsEl.querySelectorAll('.hotspot-spec.open').forEach(function (n) { n.classList.remove('open'); });
+      });
+
+      function renderSpace(idx) {
+        const prop = PROPERTIES[propKey];
+        spaceIdx = (idx + prop.spaces.length) % prop.spaces.length;
+        const space = prop.spaces[spaceIdx];
+
+        const incoming = activeBuffer === 'a' ? plateB : plateA;
+        const outgoing = activeBuffer === 'a' ? plateA : plateB;
+        activeBuffer = activeBuffer === 'a' ? 'b' : 'a';
+
+        const img = incoming.querySelector('img');
+        img.onload = syncHotspotFrame;
+        img.src = space.img;
+        img.alt = space.title + ' — ' + space.level;
+        if (img.complete && img.naturalWidth) syncHotspotFrame();
+
+        outgoing.classList.remove('active');
+        outgoing.classList.add('leaving');
+        incoming.classList.remove('leaving');
+        incoming.classList.add('active');
+        setTimeout(function () { outgoing.classList.remove('leaving'); }, 700);
+
+        metaEl.textContent = String(spaceIdx + 1).padStart(2, '0') + ' / ' + String(prop.spaces.length).padStart(2, '0') + ' · ' + space.level;
+        titleEl.textContent = space.title;
+        descEl.textContent = space.desc;
+        dossierEl.href = prop.dossier;
+        dossierEl.textContent = prop.dossierText;
+        exitEl.href = prop.exit;
+
+        hotspotsEl.innerHTML = '';
+
+        if (space.portal) {
+          const pBtn = document.createElement('button');
+          pBtn.type = 'button';
+          pBtn.className = 'hotspot-pin portal-pin';
+          pBtn.style.left = space.portal.x + '%';
+          pBtn.style.top = space.portal.y + '%';
+          pBtn.textContent = space.portal.label;
+          pBtn.addEventListener('click', function () { renderSpace(space.portal.target); });
+          hotspotsEl.appendChild(pBtn);
+        }
+
+        (space.specs || []).forEach(function (sp) {
+          const pin = document.createElement('div');
+          pin.className = 'hotspot-pin hotspot-spec' +
+            (sp.alignLeft ? ' align-left' : '') +
+            (sp.alignTop ? ' align-top' : '') +
+            (sp.defaultOpen ? ' open' : '');
+          pin.style.left = sp.x + '%';
+          pin.style.top = sp.y + '%';
+          pin.innerHTML =
+            '<button type="button" class="spec-pin-dot" aria-label="Inspect ' + sp.title.replace(/"/g, '&quot;') + '"></button>' +
+            '<div class="spec-card">' +
+              '<span class="meta-label" style="color:#FFE6B3;font-size:0.75rem;">' + sp.tag + '</span>' +
+              '<h4>' + sp.title + '</h4>' +
+              '<p>' + sp.text + '</p>' +
+            '</div>';
+          pin.querySelector('.spec-pin-dot').addEventListener('click', function (e) {
+            e.stopPropagation();
+            const wasOpen = pin.classList.contains('open');
+            hotspotsEl.querySelectorAll('.hotspot-spec.open').forEach(function (n) { n.classList.remove('open'); });
+            if (!wasOpen) pin.classList.add('open');
+          });
+          hotspotsEl.appendChild(pin);
+        });
+
+        schemEl.innerHTML = prop.schematicSvg(spaceIdx);
+        schemEl.querySelectorAll('[data-jump]').forEach(function (node) {
+          node.addEventListener('click', function () { renderSpace(Number(node.dataset.jump)); });
+        });
+
+        resetAutoTimer();
+      }
+
+      function setProperty(key) {
+        propKey = key;
+        propBtns.forEach(function (b) { b.classList.toggle('active', b.dataset.propBtn === key); });
+        renderSpace(0);
+      }
+
+      function resetAutoTimer() {
+        if (autoTimer) clearInterval(autoTimer);
+        if (autoWalk) {
+          autoTimer = setInterval(function () { renderSpace(spaceIdx + 1); }, 5500);
+        }
+      }
+
+      propBtns.forEach(function (b) {
+        b.addEventListener('click', function () { setProperty(b.dataset.propBtn); });
+      });
+
+      document.getElementById('tour-prev').addEventListener('click', function () { renderSpace(spaceIdx - 1); });
+      document.getElementById('tour-next').addEventListener('click', function () { renderSpace(spaceIdx + 1); });
+
+      specsBtn.addEventListener('click', function () {
+        const hidden = shell.classList.toggle('hide-specs');
+        specsBtn.classList.toggle('active', !hidden);
+        specsBtn.textContent = hidden ? 'Specs: Off' : 'Specs: On';
+      });
+
+      zoomBtn.addEventListener('click', function () {
+        isZoomed = !isZoomed;
+        stage.classList.toggle('is-zoomed', isZoomed);
+        zoomBtn.classList.toggle('active', isZoomed);
+        zoomBtn.textContent = isZoomed ? 'Zoom: 1.4× Inspect' : 'Zoom: Full Room';
+        if (!isZoomed) { targetX = 0; targetY = 0; }
+      });
+
+      autoBtn.addEventListener('click', function () {
+        autoWalk = !autoWalk;
+        autoBtn.classList.toggle('active', autoWalk);
+        autoBtn.textContent = autoWalk ? 'Auto-Walk: On' : 'Auto-Walk';
+        resetAutoTimer();
+      });
+
+      window.addEventListener('wheel', function (e) {
+        if (wheelLock || Math.abs(e.deltaY) < 20) return;
+        wheelLock = true;
+        renderSpace(e.deltaY > 0 ? spaceIdx + 1 : spaceIdx - 1);
+        setTimeout(function () { wheelLock = false; }, 750);
+      }, { passive: true });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') renderSpace(spaceIdx + 1);
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') renderSpace(spaceIdx - 1);
+      });
+
+      setProperty(propKey);
+      requestAnimationFrame(animateCamera);
+    })();
+  </script>
+</body>
+</html>
