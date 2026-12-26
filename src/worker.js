@@ -217,6 +217,15 @@ export default {
       return handleEnquiry(request, env);
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    const out = new Response(assetRes.body, assetRes);
+    out.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+    out.headers.set('Content-Security-Policy', "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https:; media-src 'self' https: blob: data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
+    out.headers.set('X-Content-Type-Options', 'nosniff');
+    out.headers.set('X-Frame-Options', 'SAMEORIGIN');
+    out.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    out.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    out.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    return out;
   },
 };

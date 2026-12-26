@@ -1,0 +1,4 @@
+Contact: mailto:hello@winclicks.uk
+Expires: 2028-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://seatonbeach.uk/.well-known/security.txt
